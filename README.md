@@ -7,6 +7,7 @@
 
 - Leader torque replay from follower external joint torques.
 - Follower joint-space impedance tracking of leader joint positions.
+- Optional binary gripper mapping based on leader gripper width thresholds.
 - YAML configuration with `pairs`, `leader`, `follower`, `alpha`, `k_gains`, `d_gains`, and IPs.
 - Collision behavior setup before control starts.
 - Stop-on-stale-input behavior.
@@ -18,6 +19,8 @@
   loops.
 - Startup alignment moves the follower to the leader's current joint configuration before both
   arms enter force teleoperation.
+- If enabled, gripper teleoperation runs in a separate process at a low rate and maps leader
+  close/open events to follower `grasp()` / `move()` commands.
 - Extra safety checks abort both arms if the loop period becomes too large, the command success
   rate stays too low, or the leader target jumps too far in one step.
 - Startup alignment uses the official asynchronous position-control API with an explicit low joint
@@ -27,6 +30,7 @@
 
 - `force_teleop/config.py`: YAML loading and ROS-style parameter inheritance.
 - `force_teleop/control_process.py`: high-frequency leader and follower control loops.
+- `force_teleop/gripper_process.py`: low-frequency gripper startup and binary open/close mapping.
 - `force_teleop/shared_channel.py`: shared-memory channels between robot processes.
 - `force_teleop/runner.py`: startup alignment, process supervision, CLI entrypoint.
 - `config/fr3_teleop_config.yaml`: example configuration.
@@ -54,6 +58,12 @@ python3 run_teleop.py --config config/fr3_teleop_config.yaml
 ## Configuration notes
 
 - `input_topic_timeout` is kept in nanoseconds for parity with the ROS2 package.
+- `load_gripper` enables a separate gripper process. At startup it can home the follower gripper,
+  opens the follower gripper, optionally performs one follower-only close/open cycle, and only
+  then starts arm teleoperation. The leader gripper is read-only during startup and teleoperation.
+- `gripper_close_mode` selects follower close behavior during teleoperation: `grasp` for force-based
+  binary closing, or `move` for width-based closing.
+- `gripper_startup_cycle_mode` selects whether the startup close/open check uses `move` or `grasp`.
 - `upper_torque_thresholds_nominal` and `upper_force_thresholds_nominal` are accepted for config
   compatibility, but `pylibfranka` only exposes the four-threshold collision API, so the Python
   runtime maps to the nominal values.

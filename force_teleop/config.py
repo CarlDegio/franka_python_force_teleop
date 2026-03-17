@@ -41,6 +41,25 @@ class TeleopControlConfig:
 
 
 @dataclass(frozen=True)
+class GripperConfig:
+    enabled: bool
+    poll_rate_hz: float
+    move_speed: float
+    grasp_force: float
+    grasp_width: float
+    close_mode: str
+    grasp_epsilon_inner: float
+    grasp_epsilon_outer_scale: float
+    relative_grasping_threshold: float
+    relative_opening_threshold: float
+    startup_cycle_enabled: bool
+    startup_cycle_mode: str
+    startup_cycle_close_width: float
+    startup_settle_time_sec: float
+    home_on_startup: bool
+
+
+@dataclass(frozen=True)
 class SafetyConfig:
     input_timeout_ns: int
     max_control_period_sec: float
@@ -65,6 +84,7 @@ class PairConfig:
     follower: RobotEndpointConfig
     collision: CollisionConfig
     control: TeleopControlConfig
+    gripper: GripperConfig
     safety: SafetyConfig
 
 
@@ -163,6 +183,26 @@ def _resolve_control(config: dict[str, Any]) -> TeleopControlConfig:
     )
 
 
+def _resolve_gripper(config: dict[str, Any]) -> GripperConfig:
+    return GripperConfig(
+        enabled=_as_bool(config, "load_gripper", False),
+        poll_rate_hz=_as_float(config, "gripper_poll_rate_hz", 1.0),
+        move_speed=_as_float(config, "gripper_move_speed", 0.1),
+        grasp_force=_as_float(config, "gripper_grasp_force", 1.0),
+        grasp_width=_as_float(config, "gripper_grasp_width", 0.0),
+        close_mode=str(config.get("gripper_close_mode", "grasp")).lower(),
+        grasp_epsilon_inner=_as_float(config, "gripper_grasp_epsilon_inner", 0.001),
+        grasp_epsilon_outer_scale=_as_float(config, "gripper_grasp_epsilon_outer_scale", 100.0),
+        relative_grasping_threshold=_as_float(config, "gripper_relative_grasping_threshold", 0.5),
+        relative_opening_threshold=_as_float(config, "gripper_relative_opening_threshold", 0.6),
+        startup_cycle_enabled=_as_bool(config, "gripper_startup_cycle_enabled", True),
+        startup_cycle_mode=str(config.get("gripper_startup_cycle_mode", "move")).lower(),
+        startup_cycle_close_width=_as_float(config, "gripper_startup_cycle_close_width", 0.01),
+        startup_settle_time_sec=_as_float(config, "gripper_startup_settle_time_sec", 0.5),
+        home_on_startup=_as_bool(config, "gripper_home_on_startup", True),
+    )
+
+
 def _resolve_safety(config: dict[str, Any]) -> SafetyConfig:
     return SafetyConfig(
         input_timeout_ns=_as_int(config, "input_topic_timeout", 2_500_000),
@@ -216,6 +256,7 @@ def load_config(path: str | Path) -> TeleopConfig:
                 follower=_resolve_endpoint(follower_config),
                 collision=_resolve_collision(merged_pair),
                 control=_resolve_control(merged_pair),
+                gripper=_resolve_gripper(merged_pair),
                 safety=_resolve_safety(merged_pair),
             )
         )

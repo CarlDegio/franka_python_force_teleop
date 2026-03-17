@@ -13,6 +13,7 @@ import numpy as np
 
 from .config import PairConfig, TeleopConfig, load_config
 from .control_process import FaultEvent, follower_process_main, leader_process_main
+from .gripper_process import gripper_process_main
 from .pylibfranka_import import load_pylibfranka
 from .shared_channel import SharedVectorChannel
 
@@ -22,6 +23,7 @@ class PairRuntime:
     config: PairConfig
     leader_position_channel: SharedVectorChannel
     follower_torque_channel: SharedVectorChannel
+    gripper_process: mp.Process | None
     leader_process: mp.Process
     follower_process: mp.Process
 
@@ -188,6 +190,26 @@ def _spawn_pair_runtime(
 ) -> PairRuntime:
     leader_position_channel = SharedVectorChannel(7, ctx=ctx)
     follower_torque_channel = SharedVectorChannel(7, ctx=ctx)
+    gripper_process = None
+
+    if pair_config.gripper.enabled:
+        gripper_ready_event = ctx.Event()
+        gripper_process = ctx.Process(
+            name=f"{pair_config.namespace}-gripper",
+            target=gripper_process_main,
+            args=(
+                pair_config,
+                stop_event,
+                fault_queue,
+                gripper_ready_event,
+            ),
+        )
+        gripper_process.start()
+        _log(pair_config.namespace, "Waiting for gripper startup sequence")
+        gripper_ready_event.wait()
+        if stop_event.is_set():
+            raise RuntimeError("gripper startup failed")
+        _log(pair_config.namespace, "Gripper startup sequence complete")
 
     leader_process = ctx.Process(
         name=f"{pair_config.namespace}-leader",
@@ -219,6 +241,7 @@ def _spawn_pair_runtime(
         config=pair_config,
         leader_position_channel=leader_position_channel,
         follower_torque_channel=follower_torque_channel,
+        gripper_process=gripper_process,
         leader_process=leader_process,
         follower_process=follower_process,
     )
@@ -227,14 +250,23 @@ def _spawn_pair_runtime(
 def _shutdown_runtimes(runtimes: list[PairRuntime], stop_event: mp.Event) -> None:
     stop_event.set()
     for runtime in runtimes:
-        for process in (runtime.leader_process, runtime.follower_process):
+        processes = [runtime.leader_process, runtime.follower_process]
+        if runtime.gripper_process is not None:
+            processes.append(runtime.gripper_process)
+        for process in processes:
             process.join(timeout=3.0)
     for runtime in runtimes:
-        for process in (runtime.leader_process, runtime.follower_process):
+        processes = [runtime.leader_process, runtime.follower_process]
+        if runtime.gripper_process is not None:
+            processes.append(runtime.gripper_process)
+        for process in processes:
             if process.is_alive():
                 process.terminate()
     for runtime in runtimes:
-        for process in (runtime.leader_process, runtime.follower_process):
+        processes = [runtime.leader_process, runtime.follower_process]
+        if runtime.gripper_process is not None:
+            processes.append(runtime.gripper_process)
+        for process in processes:
             process.join(timeout=1.0)
 
 
@@ -254,10 +286,14 @@ def run_teleop(config: TeleopConfig) -> int:
     ctx = mp.get_context("spawn")
     stop_event = ctx.Event()
     fault_queue = ctx.Queue(maxsize=max(len(config.pairs) * 4, 8))
-    runtimes = [
-        _spawn_pair_runtime(ctx, pair_config, stop_event, fault_queue)
-        for pair_config in config.pairs
-    ]
+    runtimes: list[PairRuntime] = []
+    try:
+        for pair_config in config.pairs:
+            runtimes.append(_spawn_pair_runtime(ctx, pair_config, stop_event, fault_queue))
+    except Exception as exc:  # noqa: BLE001
+        print(str(exc), file=sys.stderr, flush=True)
+        _shutdown_runtimes(runtimes, stop_event)
+        return 1
 
     def handle_signal(_signum, _frame) -> None:
         stop_event.set()
@@ -282,7 +318,10 @@ def run_teleop(config: TeleopConfig) -> int:
                 pass
 
             for runtime in runtimes:
-                for process in (runtime.leader_process, runtime.follower_process):
+                processes = [runtime.leader_process, runtime.follower_process]
+                if runtime.gripper_process is not None:
+                    processes.append(runtime.gripper_process)
+                for process in processes:
                     if not process.is_alive() and process.exitcode not in (0, None):
                         print(
                             f"[{runtime.config.namespace}] process '{process.name}' exited "

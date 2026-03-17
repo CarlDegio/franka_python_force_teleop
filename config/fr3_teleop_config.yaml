@@ -7,6 +7,23 @@ alpha: [3.0, 3.0, 3.0, 3.0, 1.0, 1.0, 1.0]
 k_gains: [600.0, 600.0, 600.0, 600.0, 250.0, 150.0, 50.0]
 d_gains: [30.0, 30.0, 30.0, 30.0, 10.0, 10.0, 5.0]
 
+# Optional binary gripper teleoperation in a separate process.
+load_gripper: true
+gripper_poll_rate_hz: 1.0
+gripper_move_speed: 0.1
+gripper_grasp_force: 1.0
+gripper_grasp_width: 0.0
+gripper_close_mode: grasp
+gripper_grasp_epsilon_inner: 0.001
+gripper_grasp_epsilon_outer_scale: 100.0
+gripper_relative_grasping_threshold: 0.5
+gripper_relative_opening_threshold: 0.6
+gripper_startup_cycle_enabled: true
+gripper_startup_cycle_mode: move
+gripper_startup_cycle_close_width: 0.01
+gripper_startup_settle_time_sec: 0.5
+gripper_home_on_startup: false
+
 # pylibfranka currently exposes the four-threshold collision API.
 # These values map best to the ROS2 nominal thresholds.
 lower_torque_thresholds: [10.0, 10.0, 10.0, 10.0, 10.0, 10.0, 10.0]
@@ -18,7 +35,7 @@ upper_force_thresholds_nominal: [85.0, 85.0, 85.0, 85.0, 11.0, 11.0]
 max_control_period_sec: 0.003
 max_position_step_rad: 0.010
 max_torque_rate_nm_s: 200.0
-min_command_success_rate: 0.80
+min_command_success_rate: 0.90
 max_low_success_rate_cycles: 20
 
 # Before teleoperation starts, the follower is moved to the leader's current joint pose.
