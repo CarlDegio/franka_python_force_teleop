@@ -45,6 +45,7 @@ class SafetyConfig:
     input_timeout_ns: int
     max_control_period_sec: float
     max_position_step_rad: float
+    max_torque_rate_nm_s: float
     min_command_success_rate: float
     max_low_success_rate_cycles: int
     startup_alignment_enabled: bool
@@ -59,6 +60,7 @@ class SafetyConfig:
 @dataclass(frozen=True)
 class PairConfig:
     namespace: str
+    debug: bool
     leader: RobotEndpointConfig
     follower: RobotEndpointConfig
     collision: CollisionConfig
@@ -166,6 +168,7 @@ def _resolve_safety(config: dict[str, Any]) -> SafetyConfig:
         input_timeout_ns=_as_int(config, "input_topic_timeout", 2_500_000),
         max_control_period_sec=_as_float(config, "max_control_period_sec", 0.003),
         max_position_step_rad=_as_float(config, "max_position_step_rad", 0.01),
+        max_torque_rate_nm_s=_as_float(config, "max_torque_rate_nm_s", 200.0),
         min_command_success_rate=_as_float(config, "min_command_success_rate", 0.9),
         max_low_success_rate_cycles=_as_int(config, "max_low_success_rate_cycles", 20),
         startup_alignment_enabled=_as_bool(config, "startup_alignment_enabled", True),
@@ -208,6 +211,7 @@ def load_config(path: str | Path) -> TeleopConfig:
         pairs.append(
             PairConfig(
                 namespace=namespace,
+                debug=_as_bool(merged_pair, "debug", False),
                 leader=_resolve_endpoint(leader_config),
                 follower=_resolve_endpoint(follower_config),
                 collision=_resolve_collision(merged_pair),

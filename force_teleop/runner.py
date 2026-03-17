@@ -30,6 +30,12 @@ def _log(pair_namespace: str, message: str) -> None:
     print(f"[{pair_namespace}] {message}", flush=True)
 
 
+def _debug_log(pair_config: PairConfig, message: str) -> None:
+    if not pair_config.debug:
+        return
+    _log(pair_config.namespace, f"DEBUG: {message}")
+
+
 def _to_realtime_config(franka, value: str):
     if value == "ignore":
         return franka.RealtimeConfig.kIgnore
@@ -112,11 +118,13 @@ def _align_pair(pair_config: PairConfig) -> None:
         current_target = current_q.copy()
         final_target_sent = False
         settle_deadline: float | None = None
+        last_debug_log_time = 0.0
         try:
             deadline = time.monotonic() + pair_config.safety.startup_timeout_sec
             while time.monotonic() < deadline:
                 step = np.clip(target_q - current_target, -max_delta, max_delta)
                 current_target = current_target + step
+                max_step = float(np.max(np.abs(step)))
 
                 remaining_error = float(np.max(np.abs(target_q - current_target)))
                 if remaining_error <= pair_config.safety.startup_goal_tolerance_rad:
@@ -136,6 +144,16 @@ def _align_pair(pair_config: PairConfig) -> None:
                 target_feedback = handler.get_target_feedback()
                 if target_feedback.error_message is not None:
                     raise RuntimeError(str(target_feedback.error_message))
+
+                now = time.monotonic()
+                if pair_config.debug and now - last_debug_log_time >= 0.5:
+                    _debug_log(
+                        pair_config,
+                        f"alignment remaining_error={remaining_error:.4f} rad "
+                        f"command_step_max={max_step:.4f} rad "
+                        f"max_velocity={max_velocity:.4f} rad/s",
+                    )
+                    last_debug_log_time = now
 
                 if final_target_sent and settle_deadline is not None and time.monotonic() >= settle_deadline:
                     _log(pair_config.namespace, "Follower alignment complete")
@@ -222,6 +240,15 @@ def _shutdown_runtimes(runtimes: list[PairRuntime], stop_event: mp.Event) -> Non
 
 def run_teleop(config: TeleopConfig) -> int:
     for pair_config in config.pairs:
+        if pair_config.debug:
+            _debug_log(
+                pair_config,
+                "debug logging enabled "
+                f"(input_timeout={pair_config.safety.input_timeout_ns / 1.0e6:.2f} ms, "
+                f"max_position_step={pair_config.safety.max_position_step_rad:.4f} rad, "
+                f"max_torque_rate={pair_config.safety.max_torque_rate_nm_s:.1f} Nm/s, "
+                f"max_control_period={pair_config.safety.max_control_period_sec * 1.0e3:.2f} ms)",
+            )
         _align_pair(pair_config)
 
     ctx = mp.get_context("spawn")

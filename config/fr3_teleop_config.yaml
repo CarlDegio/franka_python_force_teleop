@@ -1,6 +1,7 @@
 # pylibfranka-based dual-arm force teleoperation configuration.
 # Structure intentionally follows franka_ros2_teleop/config/fr3_teleop_config.yaml.
 
+debug: false
 input_topic_timeout: 2500000
 alpha: [3.0, 3.0, 3.0, 3.0, 1.0, 1.0, 1.0]
 k_gains: [600.0, 600.0, 600.0, 600.0, 250.0, 150.0, 50.0]
@@ -16,6 +17,7 @@ upper_force_thresholds_nominal: [85.0, 85.0, 85.0, 85.0, 11.0, 11.0]
 # Python-specific safety checks around the 1 kHz control loop.
 max_control_period_sec: 0.003
 max_position_step_rad: 0.010
+max_torque_rate_nm_s: 200.0
 min_command_success_rate: 0.80
 max_low_success_rate_cycles: 20
 
@@ -24,7 +26,7 @@ startup_alignment_enabled: true
 startup_alignment_rate_hz: 50.0
 startup_max_joint_velocity_rad_s: 0.05
 startup_timeout_sec: 20.0
-startup_goal_tolerance_rad: 0.010
+startup_goal_tolerance_rad: 0.002
 startup_settle_time_sec: 0.5
 automatic_error_recovery: true
 
