@@ -43,10 +43,6 @@
 
 Install against the bundled libfranka tree if needed:
 
-```bash
-cd /home/franka/force_teleop
-pip install ./libfranka-0.20.5
-```
 
 ## Run
 
