@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "python-force-teleop"
+version = "0.1.0"
+description = "Force-sensitive dual-arm Franka teleoperation based on pylibfranka."
+requires-python = ">=3.10"
+dependencies = [
+  "numpy>=1.24",
+  "PyYAML>=6.0",
+]
+
+[tool.setuptools]
+packages = ["force_teleop"]
+
